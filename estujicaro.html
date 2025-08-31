@@ -1,0 +1,194 @@
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>App Hábitos de Estudio</title>
+<style>
+    /* Reset y estilo base */
+    * { box-sizing: border-box; margin:0; padding:0; font-family: Arial, sans-serif; }
+    body { background: #f0f4f7; display:flex; flex-direction:column; align-items:center; padding:10px;}
+    h1,h2 { text-align:center; margin:10px 0; }
+    .barra-progreso { width: 90%; height: 25px; background:#ddd; border-radius:10px; overflow:hidden; margin:10px 0; }
+    .barra-llenado { height:100%; width:0%; background: #4caf50; transition: width 0.3s;}
+    .dias { display:flex; flex-direction:column; width: 100%; max-width: 500px; margin:10px 0; }
+    .dia { background: #fff; margin:5px 0; border-radius:10px; padding:10px; }
+    .consejo { display:flex; justify-content: space-between; margin:5px 0; padding:5px; border-radius:5px; background:#eee; }
+    .consejo.confirmado { background:#4caf50; color:#fff; }
+    button { padding:5px 10px; border:none; border-radius:5px; cursor:pointer; }
+    .monedas-premios { display:flex; justify-content:space-between; align-items:center; margin:10px 0; width: 90%; max-width:500px; }
+    .monedas, .premios { background:#fff; padding:10px; border-radius:10px; text-align:center; }
+    .juegos { position:fixed; left:10px; top:50px; display:flex; flex-direction:column; gap:10px; }
+    .juego { background:#ccc; padding:10px; border-radius:10px; text-align:center; width:100px; }
+    .bloqueado { background:#999; color:#fff; }
+    /* Responsive móvil */
+    @media(max-width:600px){ .juego{ width:80px; font-size:12px; } .dias{ width:100%; } }
+</style>
+</head>
+<body>
+
+<h1>Hábitos de Estudio Semanal</h1>
+
+<div class="barra-progreso">
+    <div class="barra-llenado" id="barra"></div>
+</div>
+
+<div class="monedas-premios">
+    <div class="monedas">Monedas: <span id="monedas">0</span></div>
+    <div class="premios">Premios: <span id="premios">0</span></div>
+</div>
+
+<div class="dias" id="dias"></div>
+
+<div class="juegos">
+    <div class="juego" id="tetris">Tetris<br><span id="tetris-msg">Juego bloqueado hasta 27 monedas</span></div>
+    <div class="juego" id="rompecabezas">Rompecabezas<br><span id="rompe-msg">Juego bloqueado hasta 63 monedas</span></div>
+</div>
+
+<script>
+const semana = [
+  {dia:"Lunes – Enfoque y planificación", consejos:[
+    {hora:"7:00 AM", texto:"💪 Vamos a comenzar esta semana definiendo los objetivos a alcanzar."},
+    {hora:"10:00 AM", texto:"📋 Organiza tu área de trabajo si ya definiste los objetivos."},
+    {hora:"2:00 PM", texto:"⏰ Enlista los horarios de tus trabajos en toda la semana."}
+  ]},
+  {dia:"Martes - Profundización", consejos:[
+    {hora:"7:00 AM", texto:"📚 Escoge un tema clave y estudia con técnica Pomodoro (25/25)."},
+    {hora:"9:00 AM", texto:"✍️ Toma apuntes con tus propias palabras para reforzar comprensión."},
+    {hora:"1:00 PM", texto:"🔁 Revisa lo aprendido el lunes y conecta ideas nuevas."}
+  ]},
+  {dia:"Miércoles - Aplicación", consejos:[
+    {hora:"7:00 AM", texto:"🧪 Realiza ejercicios prácticos o simulaciones del tema que estudias."},
+    {hora:"1:00 PM", texto:"🎙️ Explica el contenido a alguien más o a ti mismo en voz alta."},
+    {hora:"4:00 PM", texto:"📌 Identifica tus errores y corrige sin frustrarte."}
+  ]},
+  {dia:"Jueves - Consolidación", consejos:[
+    {hora:"7:00 AM", texto:"📖 Repasa los apuntes y resúmenes de los días anteriores."},
+    {hora:"10:00 AM", texto:"🧩 Crea mapas mentales o esquemas visuales para integrar conceptos."},
+    {hora:"4:00 PM", texto:"📱 Usa apps educativas o videos cortos para reforzar lo aprendido."}
+  ]},
+  {dia:"Viernes - Evaluación", consejos:[
+    {hora:"7:00 AM", texto:"📝 Haz una autoevaluación o mini test del contenido semanal."},
+    {hora:"1:00 PM", texto:"📊 Analiza tu progreso: ¿qué funcionó?, ¿qué puedes mejorar?"},
+    {hora:"2:00 PM", texto:"🎯 Ajusta tu plan para la próxima semana según tus resultados."}
+  ]},
+  {dia:"Sábado - Creatividad y repaso ligero", consejos:[
+    {hora:"7:00 AM", texto:"🎨 Estudia con métodos alternativos: juegos, dibujos, tarjetas."},
+    {hora:"1:00 PM", texto:"🧘‍♂️ Haz una pausa activa: ejercicio, respiración o caminata corta."},
+    {hora:"2:00 PM", texto:"📂 Organiza tus archivos, apuntes y recursos digitales."}
+  ]},
+  {dia:"Domingo - Reflexión y reinicio", consejos:[
+    {hora:"7:00 AM", texto:"📅 Revisa tu semana: logros, obstáculos, aprendizajes."},
+    {hora:"10:00 AM", texto:"🔄 Reinicia tu rutina: limpia tu espacio, prepara tu agenda y visualiza tus metas."},
+    {hora:"2:00 PM", texto:"💤 Descansa sin culpa: tu cerebro también necesita recargar."}
+  ]}
+];
+
+let monedas = parseInt(localStorage.getItem("monedas")) || 0;
+let premios = parseInt(localStorage.getItem("premios")) || 0;
+let consejosConfirmados = JSON.parse(localStorage.getItem("consejosConfirmados")) || {};
+
+function guardarDatos(){
+  localStorage.setItem("monedas", monedas);
+  localStorage.setItem("premios", premios);
+  localStorage.setItem("consejosConfirmados", JSON.stringify(consejosConfirmados));
+}
+
+function actualizarUI(){
+  document.getElementById("monedas").innerText = monedas;
+  document.getElementById("premios").innerText = premios;
+  let barra = document.getElementById("barra");
+  let totalConsejos = semana.reduce((acc,d)=>acc+d.consejos.length,0);
+  let confirmados = Object.values(consejosConfirmados).flat().filter(c=>c).length;
+  barra.style.width = ((confirmados/totalConsejos)*100) + "%";
+}
+
+function generarDias(){
+  const cont = document.getElementById("dias");
+  cont.innerHTML = "";
+  semana.forEach((d,di)=>{
+    let diaDiv = document.createElement("div");
+    diaDiv.className="dia";
+    let h2 = document.createElement("h2");
+    h2.innerText=d.dia;
+    diaDiv.appendChild(h2);
+
+    d.consejos.forEach((c,ci)=>{
+      let conDiv = document.createElement("div");
+      conDiv.className="consejo";
+      if(consejosConfirmados[di] && consejosConfirmados[di][ci]) conDiv.classList.add("confirmado");
+      conDiv.innerHTML = `<span>${c.hora} ${c.texto}</span>`;
+      let btn = document.createElement("button");
+      btn.innerText="Confirmado";
+      btn.onclick = ()=>{
+        if(!consejosConfirmados[di]) consejosConfirmados[di]=[];
+        if(!consejosConfirmados[di][ci]){
+          consejosConfirmados[di][ci]=true;
+          conDiv.classList.add("confirmado");
+          let horaActual = new Date();
+          let horaConsejo = new Date();
+          let parts = c.hora.split(/[: ]/);
+          horaConsejo.setHours(parseInt(parts[0]) + (parts[2]=="PM" && parts[0]!="12"?12:0), parseInt(parts[1]),0);
+          let dif = (horaActual - horaConsejo)/60000; // minutos
+          if(dif <= 30) monedas+=3;
+          else if(dif <= 60) monedas+=2;
+          else if(dif > 60 && dif<24*60) monedas+=1;
+          // check premios
+          if(monedas>=63) premios = Math.floor(monedas/63);
+          guardarDatos();
+          actualizarUI();
+          revisarJuegos();
+          checkDiaCompleto(di);
+        }
+      };
+      conDiv.appendChild(btn);
+      diaDiv.appendChild(conDiv);
+    });
+
+    // cuadro reglas
+    let reglas = document.createElement("div");
+    reglas.style.fontSize="12px";
+    reglas.style.marginTop="5px";
+    reglas.innerHTML=`Reglas de monedas: 3 si confirma en primeros 30min, 2 entre 30-60min, 1 restante del día.`;
+    diaDiv.appendChild(reglas);
+
+    cont.appendChild(diaDiv);
+  });
+}
+
+function revisarJuegos(){
+  document.getElementById("tetris-msg").innerText = monedas>=27?"Desbloqueado":"Juego bloqueado hasta 27 monedas";
+  document.getElementById("rompe-msg").innerText = monedas>=63?"Desbloqueado":"Juego bloqueado hasta 63 monedas";
+}
+
+function checkDiaCompleto(di){
+  let consejosDia = semana[di].consejos.length;
+  let confirmadosDia = consejosConfirmados[di].filter(c=>c).length;
+  if(confirmadosDia===consejosDia){
+    alert("¡Felicidades! Completaste todos los consejos del día y ganaste tus monedas.");
+  }
+}
+
+// reinicio semanal automático
+function revisarSemana(){
+  let ultimaFecha = localStorage.getItem("ultimaFecha");
+  let hoy = new Date().toDateString();
+  if(ultimaFecha !== hoy && !ultimaFecha){
+    localStorage.setItem("ultimaFecha", hoy);
+  }
+  if(ultimaFecha!==hoy){
+    // reiniciar barra semanal
+    consejosConfirmados = {};
+    guardarDatos();
+    actualizarUI();
+  }
+  localStorage.setItem("ultimaFecha", hoy);
+}
+
+generarDias();
+actualizarUI();
+revisarJuegos();
+revisarSemana();
+</script>
+
+</body>
+</html>
